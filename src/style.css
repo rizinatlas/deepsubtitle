@@ -18,3 +18,6 @@
 
 
 .watch-header-actions{display:flex;align-items:center;gap:14px;flex-shrink:0}.watch-expand{border:1px solid #718096;background:#1d2b3f;color:#fff;padding:8px 12px;font-size:13px;font-weight:700;white-space:nowrap}.watch-expand:hover{background:#314761}.watch-dialog-expanded{width:min(1600px,100%)}.watch-dialog-expanded .watch-caption{font-size:clamp(20px,2.5vw,36px);min-height:100px}@media(max-width:600px){.watch-header-actions{gap:8px}.watch-expand{padding:7px 9px;font-size:12px}.watch-dialog-expanded .watch-caption{font-size:clamp(18px,5vw,24px);min-height:84px}}
+
+/* Memorial photograph */
+.memorial .art-image{height:340px;background:#090c10}.memorial .art-image:after{display:none}.memorial .art-image img{filter:grayscale(100%);object-position:center 30%}.memorial-copy{padding:18px 3px 5px;color:#f1f1f1}.memorial-copy strong{font-size:18px;letter-spacing:.08em}.memorial-copy strong span{font-size:14px;font-weight:500;margin-left:8px}.memorial-copy p{margin:9px 0 0;color:#c7cbd0;font-size:13px;line-height:1.6}.memorial-copy a{display:inline-block;margin-top:10px;color:#adb4bd;font-size:11px}.memorial-copy a:hover{text-decoration:underline}@media(max-width:600px){.memorial .art-image{height:260px}.memorial-copy strong{font-size:16px}}
