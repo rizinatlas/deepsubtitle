@@ -23,3 +23,5 @@
 .memorial .art-image{height:340px;background:#090c10}.memorial .art-image:after{display:none}.memorial .art-image img{filter:grayscale(100%);object-position:center 30%}.memorial-copy{padding:18px 3px 5px;color:#f1f1f1}.memorial-copy strong{font-size:18px;letter-spacing:.08em}.memorial-copy strong span{font-size:14px;font-weight:500;margin-left:8px}.memorial-copy p{margin:9px 0 0;color:#c7cbd0;font-size:13px;line-height:1.6}.memorial-copy a{display:inline-block;margin-top:10px;color:#adb4bd;font-size:11px}.memorial-copy a:hover{text-decoration:underline}@media(max-width:600px){.memorial .art-image{height:260px}.memorial-copy strong{font-size:16px}}
 
 .hero h1.hero-mission{font-size:clamp(30px,3.5vw,51px);line-height:1.28;word-break:keep-all}
+
+.share-message{position:fixed;z-index:1000;bottom:24px;left:50%;transform:translateX(-50%);background:#17243a;color:white;padding:12px 18px;box-shadow:0 3px 14px #0004;border-radius:4px;font-size:14px}.share-message button{border:0;background:transparent;color:white;font-size:18px;margin-left:12px;cursor:pointer}
