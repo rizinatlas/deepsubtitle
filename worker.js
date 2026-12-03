@@ -44,6 +44,21 @@ export default {async fetch(req,env){const url=new URL(req.url),path=url.pathnam
   const record=await object.json();record.comments=Array.isArray(record.comments)?record.comments:[];record.comments.push({message,created_at:new Date().toISOString()});record.completed=data.completed;
   await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});return json({ok:true});
  }
+ if(path==='/api/guestbook'&&req.method==='GET'){
+  const cursor=url.searchParams.get('cursor')||undefined,listed=await env.BUCKET.list({prefix:'guestbook/',limit:50,...(cursor?{cursor}:{})}),isAdmin=await admin(req,env);
+  const entries=await Promise.all(listed.objects.map(async obj=>{const o=await env.BUCKET.get(obj.key);if(!o)return null;const record=await o.json();return record.secret&&!isAdmin?{id:record.id,author:record.author,created_at:record.created_at,secret:true}:record}));
+  return json({entries:entries.filter(Boolean),cursor:listed.truncated?listed.cursor:null});
+ }
+ if(path==='/api/guestbook'&&req.method==='POST'){
+  if(Number(req.headers.get('content-length')||0)>4096)return bad('글이 너무 깁니다.',413);
+  const data=await req.json(),author=String(data.author||'').trim(),message=String(data.message||'').trim();
+  if(author.length>50||!message||message.length>1000||typeof data.secret!=='boolean')return bad('이름과 내용을 확인해 주세요.');
+  const ip=req.headers.get('CF-Connecting-IP');if(!ip||!env.ADMIN_TOKEN)return bad('글을 저장할 수 없습니다.',403);
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(env.ADMIN_TOKEN+':guestbook:'+ip)),hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join(''),now=Date.now();
+  const rate=await env.DB.prepare('INSERT INTO feedback_rate (client_hash,last_at) VALUES (?,?) ON CONFLICT(client_hash) DO UPDATE SET last_at=excluded.last_at WHERE feedback_rate.last_at < ?').bind(hash,now,now-30000).run();if(!rate.meta.changes)return bad('잠시 후 다시 작성해 주세요.',429);
+  const id=String(9999999999999-now).padStart(13,'0')+'-'+crypto.randomUUID(),record={id,author:author||'익명',message,secret:data.secret,created_at:new Date(now).toISOString()};
+  await env.BUCKET.put('guestbook/'+id+'.json',JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});return json({ok:true},201);
+ }
  if(path==='/api/session'&&req.method==='GET')return json({admin:await admin(req,env),signedIn:true});
  if(path==='/api/videos'&&req.method==='GET'){const rows=await env.DB.prepare('SELECT video_id,title,note,japanese_key,korean_key,created_at FROM posts ORDER BY created_at DESC').all();const videos=await Promise.all(rows.results.map(async({japanese_key,korean_key,...r})=>(async()=>{const {english_key,...metadata}=await readMetadata(env.BUCKET,r.video_id);return {...r,japanese_ready:!!japanese_key,korean_ready:!!korean_key,english_ready:!!english_key,...metadata}})()));return json({videos})}
  if(path==='/api/metadata'&&req.method==='GET'){const id=videoId(url.searchParams.get('url')||'');if(!id)return bad('유튜브 영상 주소를 확인해 주세요.');const [title,published]=await Promise.all([(async()=>{try{const response=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id),{signal:AbortSignal.timeout(6000)});if(!response.ok)return '';const data=await response.json();return typeof data.title==='string'?data.title:''}catch{return ''}})(),publicUploadDate(id)]);return json({id,title,published_at:published||knownUploadTimes[id]||null})}
