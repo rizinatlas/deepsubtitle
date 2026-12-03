@@ -4,7 +4,7 @@ function videoId(value){try{const u=new URL(value);if(!['https:','http:'].includ
 // Verified from yt-dlp metadata; timestamps contain no account or cookie data.
 const knownUploadTimes={'7uMblOyQg4I':'2026-11-27T10:08:01.000Z','r3af6RtGfOQ':'2026-11-25T08:00:39.000Z','J_ofBJu1sFg':'2026-10-09T11:29:26.000Z','eZ7BDqhgqyM':'2026-11-01T10:00:08.000Z'};
 function normalizeUploadDate(value){const s=String(value||'').trim();if(!s)return null;const day=s.slice(0,10),calendar=new Date(day+'T00:00:00Z');if(Number.isNaN(calendar.valueOf())||calendar.toISOString().slice(0,10)!==day)return null;if(s===day)return s;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(s))return null;const d=new Date(s);return Number.isNaN(d.valueOf())?null:d.toISOString()}
-const categories=['deep','deep_fighter','rizin','rizin_fighter','japan_mma','korea_mma'];
+const categories=['deep','deep_fighter','rizin','rizin_fighter','japan_mma','korea_mma','other_mma'];
 const legacyCategory={official:'deep',fighter:'deep_fighter',staff:'japan_mma',other:'japan_mma'};
 const legacyVideoCategory={'l2ekIbYPy3o':'korea_mma','ZasZDz3gNBo':'rizin_fighter'};
 function normalizeCategory(value,id){return categories.includes(value)?value:(legacyVideoCategory[id]||legacyCategory[value]||'deep')}
@@ -15,6 +15,35 @@ async function admin(req,env){if(!env.ADMIN_TOKEN||env.ADMIN_TOKEN.length<10)ret
 async function file(value){if(!value||typeof value==='string'||!value.size)return null;if(!value.name.toLowerCase().endsWith('.srt')||value.size>2*1024*1024)throw Error('2MB 이하의 SRT 파일을 선택해 주세요.');try{new TextDecoder('utf-8',{fatal:true}).decode(await value.arrayBuffer())}catch{throw Error('자막을 UTF-8 형식으로 저장해 주세요.')}return value}
 export default {async fetch(req,env){const url=new URL(req.url),path=url.pathname;if(!path.startsWith('/api/'))return env.ASSETS.fetch(req);try{
  if(req.method!=='GET'&&req.headers.get('origin')!==url.origin)return bad('잘못된 요청입니다.',403);
+ if(path==='/api/requests'&&req.method==='GET'){
+  const listed=await env.BUCKET.list({prefix:'subtitle-requests/',limit:100});
+  const records=await Promise.all(listed.objects.map(async object=>{const item=await env.BUCKET.get(object.key);return item?await item.json():null}));
+  return json({requests:records.filter(Boolean)});
+ }
+ if(path==='/api/requests'&&req.method==='POST'){
+  if(Number(req.headers.get('content-length')||0)>4096)return bad('요청 내용이 너무 깁니다.',413);
+  const data=await req.json(),author=String(data.author||'').trim(),email=String(data.email||'').trim(),note=String(data.note||'').trim(),id=videoId(String(data.url||''));
+  if(!id||author.length>50||note.length>1000||email.length>254||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))||typeof data.membership!=='boolean')return bad('유튜브 주소와 입력 내용을 확인해 주세요.');
+  const ip=req.headers.get('CF-Connecting-IP');if(!ip||!env.ADMIN_TOKEN)return bad('요청을 저장할 수 없습니다.',403);
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(env.ADMIN_TOKEN+':request:'+ip));
+  const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join(''),now=Date.now();
+  const rate=await env.DB.prepare('INSERT INTO feedback_rate (client_hash,last_at) VALUES (?,?) ON CONFLICT(client_hash) DO UPDATE SET last_at=excluded.last_at WHERE feedback_rate.last_at < ?').bind(hash,now,now-30000).run();
+  if(!rate.meta.changes)return bad('잠시 후 다시 작성해 주세요.',429);
+  const key=String(9999999999999-now).padStart(13,'0')+'-'+crypto.randomUUID();
+  const record={id:key,author:author||'익명',email,url:'https://www.youtube.com/watch?v='+id,membership:data.membership,note,created_at:new Date(now).toISOString(),comments:[],completed:false};
+  await env.BUCKET.put('subtitle-requests/'+key+'.json',JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});
+  return json({ok:true},201);
+ }
+ const reqComment=path.match(/^\/api\/requests\/(\d{13}-[a-f0-9-]{36})\/comments$/);
+ if(reqComment&&req.method==='POST'){
+  if(!(await admin(req,env)))return bad('관리자 비밀번호가 필요합니다.',403);
+  if(Number(req.headers.get('content-length')||0)>4096)return bad('댓글이 너무 깁니다.',413);
+  const data=await req.json(),message=String(data.message||'').trim();
+  if(!message||message.length>1000||typeof data.completed!=='boolean')return bad('댓글 내용을 확인해 주세요.');
+  const key='subtitle-requests/'+reqComment[1]+'.json',object=await env.BUCKET.get(key);if(!object)return bad('요청을 찾을 수 없습니다.',404);
+  const record=await object.json();record.comments=Array.isArray(record.comments)?record.comments:[];record.comments.push({message,created_at:new Date().toISOString()});record.completed=data.completed;
+  await env.BUCKET.put(key,JSON.stringify(record),{httpMetadata:{contentType:'application/json'}});return json({ok:true});
+ }
  if(path==='/api/session'&&req.method==='GET')return json({admin:await admin(req,env),signedIn:true});
  if(path==='/api/videos'&&req.method==='GET'){const rows=await env.DB.prepare('SELECT video_id,title,note,japanese_key,korean_key,created_at FROM posts ORDER BY created_at DESC').all();const videos=await Promise.all(rows.results.map(async({japanese_key,korean_key,...r})=>(async()=>{const {english_key,...metadata}=await readMetadata(env.BUCKET,r.video_id);return {...r,japanese_ready:!!japanese_key,korean_ready:!!korean_key,english_ready:!!english_key,...metadata}})()));return json({videos})}
  if(path==='/api/metadata'&&req.method==='GET'){const id=videoId(url.searchParams.get('url')||'');if(!id)return bad('유튜브 영상 주소를 확인해 주세요.');const [title,published]=await Promise.all([(async()=>{try{const response=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id),{signal:AbortSignal.timeout(6000)});if(!response.ok)return '';const data=await response.json();return typeof data.title==='string'?data.title:''}catch{return ''}})(),publicUploadDate(id)]);return json({id,title,published_at:published||knownUploadTimes[id]||null})}
