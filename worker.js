@@ -16,9 +16,9 @@ async function file(value){if(!value||typeof value==='string'||!value.size)retur
 export default {async fetch(req,env){const url=new URL(req.url),path=url.pathname;if(!path.startsWith('/api/'))return env.ASSETS.fetch(req);try{
  if(req.method!=='GET'&&req.headers.get('origin')!==url.origin)return bad('잘못된 요청입니다.',403);
  if(path==='/api/requests'&&req.method==='GET'){
-  const listed=await env.BUCKET.list({prefix:'subtitle-requests/',limit:100});
+  const cursor=url.searchParams.get('cursor')||undefined;const listed=await env.BUCKET.list({prefix:'subtitle-requests/',limit:50,...(cursor?{cursor}:{})});
   const records=await Promise.all(listed.objects.map(async object=>{const item=await env.BUCKET.get(object.key);return item?await item.json():null}));
-  return json({requests:records.filter(Boolean)});
+  return json({requests:records.filter(Boolean),cursor:listed.truncated?listed.cursor:null});
  }
  if(path==='/api/requests'&&req.method==='POST'){
   if(Number(req.headers.get('content-length')||0)>4096)return bad('요청 내용이 너무 깁니다.',413);
