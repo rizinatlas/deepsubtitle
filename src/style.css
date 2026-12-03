@@ -37,3 +37,7 @@
 /* Keep navigation and hero aligned at every screen size. */
 @media(max-width:1200px) and (min-width:761px){.header{gap:clamp(14px,2vw,32px);padding-inline:clamp(20px,3vw,36px)}.header nav{gap:clamp(12px,1.5vw,22px);white-space:nowrap}.header-actions{gap:8px}.header .brand{gap:6px}}
 @media(max-width:760px){.header{height:auto;min-height:70px;display:flex;flex-wrap:wrap;gap:0 10px;padding:12px 18px 0}.header .brand{min-height:46px}.header-actions{min-height:46px}.header nav{display:flex;order:3;flex:0 0 100%;gap:22px;overflow-x:auto;white-space:nowrap;padding:12px 0 14px;font-size:12px;scrollbar-width:thin}.header nav a{flex:none}.hero-inner{width:100%;min-width:0}.hero-inner>*{min-width:0}}
+
+.watch-caption{height:92px;min-height:92px;max-height:92px;overflow-y:auto;flex-shrink:0;line-height:1.2;padding:8px 24px;align-items:safe center;font-size:calc(clamp(16px,2.5vw,22px) * var(--caption-scale,1))}
+.watch-dialog-expanded .watch-caption{height:128px;min-height:128px;max-height:128px;font-size:calc(clamp(20px,2.5vw,36px) * var(--caption-scale,1))}
+@media(max-width:600px){.watch-caption{height:84px;min-height:84px;max-height:84px}.watch-dialog-expanded .watch-caption{height:100px;min-height:100px;max-height:100px;font-size:calc(clamp(18px,5vw,24px) * var(--caption-scale,1))}}
