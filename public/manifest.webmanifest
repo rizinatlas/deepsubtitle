@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "DEEP Subtitle Archive",
-  "short_name": "DEEP Subtitle",
-  "description": "DEEP 영상 일본어·한국어 자막 아카이브",
+  "name": "MMA VIDEO",
+  "short_name": "MMA VIDEO",
+  "description": "MMA 영상 한국어·일본어·영어 자막 아카이브",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
